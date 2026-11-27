@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function inspector() {
+      return request.auth != null && request.auth.token.email is string;
+    }
+    match /incidents/{incidentId} {
+      // Shared inspector feed, as in the source repository.
+      allow read: if inspector();
+      allow create: if inspector()
+        && request.resource.data.keys().hasAll(['title', 'description', 'location', 'category', 'severity', 'inspectorId', 'inspectorEmail', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['title', 'description', 'location', 'category', 'severity', 'inspectorId', 'inspectorEmail', 'createdAt'])
+        && request.resource.data.inspectorId == request.auth.uid
+        && request.resource.data.inspectorEmail == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 10000
+        && request.resource.data.location is string
+        && request.resource.data.location.size() > 0 && request.resource.data.location.size() <= 10000
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 100000
+        && request.resource.data.severity in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+        && request.resource.data.category in ['Network Security'];
+      allow update, delete: if false;
+    }
+  }
+}
